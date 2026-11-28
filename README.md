@@ -30,7 +30,7 @@ https://github.com/DanielSundberg/LRNegativeToPositive/releases/download/0.1/LRN
 
 ## Install
 
-1. Install Python from official sources, http://www.python.org
+1. Install Python from official sources, https://www.python.org
 2. Add Pillow library to Python
 
 ```bash
