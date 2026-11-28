@@ -47,6 +47,25 @@ python -m pip install Pillow
 
 ## Important information
 
+After you close the conversion dialog with **Apply**, the converted photo is
+available in Lightroom's Develop module. Its Develop settings remain editable;
+the conversion is stored as RGB point curves plus any chosen starting
+adjustments and film style settings. You can use the Basic panel sliders and
+the Tone Curve panel to refine the result.
+
+The inversion curves change how tonal sliders affect the positive because
+Lightroom applies those adjustments together with the curves. 
+* In particular,Exposure may appear to work in the opposite direction, and Whites and Blacks
+affect the opposite ends of the positive
+* Whites tends to change the positive shadows, while Blacks tends to change its highlights. 
+* Temperature adjusts the color balance
+* Contrast, Saturation, and any style-related controls
+remain available for further refinement. Slider response depends on the image
+and curve
+
+Make small moves and judge the result on the photo. The RGB curves
+can also be edited directly in the Tone Curve panel; changing them changes the
+negative inversion itself.
 
 
 ## Reversing the conversion
