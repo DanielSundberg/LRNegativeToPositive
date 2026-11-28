@@ -26,7 +26,7 @@ rendered preview; inspect the result and use the eyedropper to sample the film
 edge when available.
 
 ## Download release
-
+https://github.com/DanielSundberg/LRNegativeToPositive/releases/download/0.1/LRNegativeToPositive.zip
 
 ## Install
 
