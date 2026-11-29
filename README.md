@@ -30,7 +30,11 @@ edge when available.
 
 Download the plugin package from the project's [Releases page](https://github.com/DanielSundberg/LRNegativeToPositive/releases).
 
-LRNegativeToPositive-Windows-x86_64.zip also contains a Python runtime. If you already have Python installed you can download only the smaller plugin files. Not that it requires PIL to be added to yoiur Python installation.
+* LRNegativeToPositive-Windows-x86_64.zip also contains a Python runtime. 
+* If you already have Python installed you can download only the smaller plugin files. 
+  * Python must be added to your path, easiest way to verify this is to try to execute python in a terminal.
+  *Also Pillow is required to be added to your Python installation.
+
 
 ```bash
 python -m pip install Pillow
