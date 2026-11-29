@@ -4,6 +4,8 @@ A non-destructive Lightroom Classic plug-in prototype for converting scanned
 **color negatives with an orange mask** into positive images using editable
 Develop point curves. It does not create TIFF/PSD files or modify the original.
 
+![Description of image](Screenshot1.png)
+
 ## What this prototype does
 
 - Appears in **Library > Plug-in Extras > Convert Color Negative to Positive...**
@@ -26,7 +28,11 @@ rendered preview; inspect the result and use the eyedropper to sample the film
 edge when available.
 
 ## Download release
-https://github.com/DanielSundberg/LRNegativeToPositive/releases/download/0.1/LRNegativeToPositive.zip
+
+### 0.1 - Initial release
+
+Download the Windows or macOS package from the project's [Releases page](https://github.com/DanielSundberg/LRNegativeToPositive/releases).
+
 
 ## Install
 
