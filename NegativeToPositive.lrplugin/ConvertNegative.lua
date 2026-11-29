@@ -199,6 +199,19 @@ local function quoteArgument(value)
     return '"' .. tostring(value):gsub('"', '\\"') .. '"'
 end
 
+local function helperPath()
+    local helperName = WIN_ENV and "NegativeToPositiveHelper.exe" or "NegativeToPositiveHelper"
+    return LrPathUtils.child(LrPathUtils.child(
+        LrPathUtils.child(_PLUGIN.path, "Helpers"), "NegativeToPositiveHelper"), helperName)
+end
+
+local function helperCommand(operation, arguments)
+    local command = quoteArgument(helperPath()) .. " " .. operation .. " " .. arguments
+    -- LrTasks.execute passes the string through the OS shell. On Windows,
+    -- Lightroom's SDK requires the entire command to be quoted as well.
+    return WIN_ENV and ('"' .. command .. '"') or command
+end
+
 local function readRGB(path)
     local file = io.open(path, "r")
     if not file then return nil end
@@ -206,6 +219,15 @@ local function readRGB(path)
     file:close()
     local red, green, blue = contents:match("^(%d+),(%d+),(%d+)$")
     return tonumber(red), tonumber(green), tonumber(blue)
+end
+
+local function readHelperError(path)
+    local file = io.open(path .. ".error", "r")
+    if not file then return nil end
+    local contents = file:read("*a")
+    file:close()
+    LrFileUtils.delete(path .. ".error")
+    return contents ~= "" and contents or nil
 end
 
 local function getTemperatureSetting(photo)
@@ -246,17 +268,24 @@ local function askBase(previewPath, previewError)
         props.whites, props.blacks = 0, 0
         props.filmStyle, props.styleStrength = "Neutral", 50
         props.previewPath = previewPath
-        props.status = previewPath and
-            "Sample the original rendered image or update the conversion preview." or
-            ("Preview unavailable: " .. tostring(previewError or "unknown error"))
+        local bundledHelperPath = helperPath()
+        local helperAvailable = LrFileUtils.exists(bundledHelperPath)
+        if not previewPath then
+            props.status = "Preview unavailable: " .. tostring(previewError or "unknown error")
+        elseif helperAvailable then
+            props.status = "Sample the original rendered image or update the conversion preview."
+        else
+            props.status = "Bundled helper not found at " .. bundledHelperPath .. ". Enter RGB manually; preview and sampling are unavailable."
+        end
         props.busy = false
-        props.canPick = previewPath ~= nil
-        props.canPreview = true
+        props.canPick = previewPath ~= nil and helperAvailable
+        props.canPreview = helperAvailable
         props.canApply = true
         props.dialogFinished = false
         local sliderPreviewTaskRunning = false
 
         local function renderPreview(red, green, blue, exposure, temperature, whites, blacks)
+            if not helperAvailable then return end
             local filmStyle = props.filmStyle or "Neutral"
             local styleStrength = tonumber(props.styleStrength) or 100
             props.busy, props.canPick, props.canPreview, props.canApply = true, false, false, false
@@ -267,47 +296,54 @@ local function askBase(previewPath, previewError)
                     local outputPath = LrFileUtils.chooseUniqueFileName(LrPathUtils.child(
                         LrPathUtils.getStandardFilePath("temp"), "NegativeToPositiveConverted.jpg"))
                     tempPaths[#tempPaths + 1] = outputPath
-                    local scriptPath = LrPathUtils.child(_PLUGIN.path, "negative_preview_renderer.py")
-                    local command = "python " .. quoteArgument(scriptPath) .. " " ..
+                    local command = helperCommand("render",
                         quoteArgument(previewPath) .. " " .. quoteArgument(outputPath) .. " " ..
                         red .. " " .. green .. " " .. blue .. " " ..
                         string.format("%.3f", -exposure) .. " " ..
                         string.format("%.3f", temperature) .. " " .. whites .. " " .. blacks .. " " ..
-                        quoteArgument(filmStyle) .. " " .. string.format("%.1f", styleStrength)
+                        quoteArgument(filmStyle) .. " " .. string.format("%.1f", styleStrength))
                     local ok, exitCode = LrTasks.pcall(function()
                         return LrTasks.execute(command)
                     end)
                     if not ok or exitCode ~= 0 or not LrFileUtils.exists(outputPath) then
-                        error("Could not render the preview. Check that Python and Pillow are available.")
+                        error("Could not run the bundled helper at " .. bundledHelperPath ..
+                            ". Exit code: " .. tostring(exitCode))
                     end
                     props.previewPath = outputPath
                 end)
                 props.status = succeeded
                     and "Converted preview updated (approximate). Adjust RGB and update again, or Apply to selected photos."
-                    or ("Preview update failed: " .. tostring(err))
+                    or "Preview update failed. See the error details."
                 props.busy = false
                 props.canPick = previewPath ~= nil
                 props.canPreview, props.canApply = true, true
+                if not succeeded then
+                    LrDialogs.message("Preview helper failed",
+                        "The bundled helper could not render the preview.\n\nExpected executable:\n" ..
+                        bundledHelperPath .. "\n\nDetails:\n" .. tostring(err), "critical")
+                end
             end)
         end
 
         local function estimateOrangeBase()
-            if props.busy or not previewPath then return end
+            if props.busy or not previewPath or not helperAvailable then return end
             props.busy, props.canPick, props.canPreview, props.canApply = true, false, false, false
             props.status = "Searching for bright, less-saturated orange pixels..."
             LrTasks.startAsyncTask(function()
+                local command = "(not constructed)"
                 local succeeded, rgb = LrTasks.pcall(function()
                     local resultPath = LrFileUtils.chooseUniqueFileName(LrPathUtils.child(
                         LrPathUtils.getStandardFilePath("temp"), "NegativeToPositiveRGB.txt"))
                     tempPaths[#tempPaths + 1] = resultPath
-                    local scriptPath = LrPathUtils.child(_PLUGIN.path, "negative_base_orange_sampler.py")
-                    local command = "python " .. quoteArgument(scriptPath) .. " " ..
-                        quoteArgument(previewPath) .. " " .. quoteArgument(resultPath)
+                    command = helperCommand("estimate",
+                        quoteArgument(previewPath) .. " " .. quoteArgument(resultPath))
                     local ok, exitCode = LrTasks.pcall(function()
                         return LrTasks.execute(command)
                     end)
                     if not ok or exitCode ~= 0 then
-                        error("No orange base estimate was produced. Check Python and Pillow, or use the eyedropper.")
+                        local helperError = readHelperError(resultPath)
+                        error(helperError or ("Helper exited without writing a diagnostic file. Exit code: " ..
+                            tostring(exitCode)))
                     end
                     local red, green, blue = readRGB(resultPath)
                     LrFileUtils.delete(resultPath)
@@ -324,9 +360,13 @@ local function askBase(previewPath, previewError)
                         tonumber(props.temperature) or 0, tonumber(props.whites) or 0,
                         tonumber(props.blacks) or 0)
                 else
-                    props.status = "Orange estimate unavailable: " .. tostring(rgb)
+                    props.status = "Orange estimate unavailable. See the error details."
                     props.busy = false
                     props.canPick, props.canPreview, props.canApply = true, true, true
+                    LrDialogs.message("Orange base estimate failed",
+                        "The bundled helper could not estimate the film base.\n\nExpected executable:\n" ..
+                        bundledHelperPath .. "\n\nCommand:\n" .. tostring(command) ..
+                        "\n\nDetails:\n" .. tostring(rgb), "critical")
                 end
             end)
         end
@@ -377,7 +417,7 @@ local function askBase(previewPath, previewError)
         end)
         props:addObserver("styleStrength", scheduleSliderPreview)
 
-        if previewPath then estimateOrangeBase() end
+        if previewPath and helperAvailable then estimateOrangeBase() end
 
         local result = LrDialogs.presentModalDialog {
             title = "Negative to Positive - film base",
@@ -406,9 +446,8 @@ local function askBase(previewPath, previewError)
                             local resultPath = LrFileUtils.chooseUniqueFileName(LrPathUtils.child(
                                 LrPathUtils.getStandardFilePath("temp"), "NegativeToPositiveRGB.txt"))
                             tempPaths[#tempPaths + 1] = resultPath
-                            local scriptPath = LrPathUtils.child(_PLUGIN.path, "negative_base_picker.py")
-                            local command = "python " .. quoteArgument(scriptPath) .. " " ..
-                                quoteArgument(samplePath) .. " " .. quoteArgument(resultPath)
+                            local command = helperCommand("pick",
+                                quoteArgument(samplePath) .. " " .. quoteArgument(resultPath))
                             local ok, exitCode = LrTasks.pcall(function()
                                 return LrTasks.execute(command)
                             end)
@@ -425,9 +464,12 @@ local function askBase(previewPath, previewError)
                                     props.status = "The picker did not return a color. You can try again."
                                 end
                             elseif ok then
-                                props.status = "Picker closed without a selection. Check that Python, Pillow, and Tkinter are available."
+                                props.status = "Picker closed without a selection. Bundled helper: " .. bundledHelperPath
                             else
-                                props.status = "Could not launch the picker: " .. tostring(exitCode)
+                                props.status = "Could not launch the bundled picker. See the error details."
+                                LrDialogs.message("Pixel picker failed",
+                                    "Could not launch the bundled helper.\n\nExpected executable:\n" ..
+                                    bundledHelperPath .. "\n\nDetails:\n" .. tostring(exitCode), "critical")
                             end
                             LrFileUtils.delete(resultPath)
                             if not autoPreviewStarted then

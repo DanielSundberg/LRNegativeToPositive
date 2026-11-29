@@ -10,8 +10,6 @@ Develop point curves. It does not create TIFF/PSD files or modify the original.
 
 - Appears in **Library > Plug-in Extras > Convert Color Negative to Positive...**
 - Applies editable RGB point curves to selected photos.
-- Uses the measured RGB value of the clear film edge/base to normalize the
-  inversion per channel.
 - Lets you sample a pixel from the rendered preview in a separate eyedropper
   window. Sampling does not change the photo.
 - Can estimate the RGB base by searching the full preview for bright, less
@@ -36,20 +34,32 @@ Download the Windows or macOS package from the project's [Releases page](https:/
 
 ## Install
 
-1. Install Python from official sources, https://www.python.org
-2. Add Pillow library to Python
+1. Download and unzip the package matching your operating system and Mac processor, if applicable.
+2. In Lightroom Classic open **File > Plug-in Manager**.
+3. Click **Add**, select the `NegativeToPositive.lrplugin` folder, and finish.
+4. In Library, select one or more negative scans.
+5. Optionally create a virtual copy to work on.
+6. Choose **Library > Plug-in Extras > Convert Color Negative to Positive...**
+7. Click Apply to save the conversion to the photo in Lightroom.
+
+The release package includes the helper runtime. End users do not need to install Python or Pillow.
+
+## Building a release package
+
+Build on the target platform with Python 3.12 installed. The script creates a
+platform-specific zip under `dist/`. GitHub Actions also builds Windows x86_64,
+macOS arm64, and macOS x86_64 packages on pushes to `main` and can be started
+manually from the Actions tab:
 
 ```bash
-python -m pip install Pillow
+python -m pip install -r requirements-build.txt
+python build_release.py
 ```
 
-3. Unzip the downloaded package
-4. In Lightroom Classic open **File > Plug-in Manager**.
-5. Click **Add**, select the `NegativeToPositive.lrplugin` folder, and finish.
-6. In Library, select a negative scans.
-7. Optionally create a virtual copy to work on
-8. Choose **Library > Plug-in Extras > Convert Color Negative to Positive...**
-9. Click Apply to save the conversion to the photo in Lightroom
+Supported build hosts are Windows x86_64 and macOS arm64 or x86_64. Build on
+each target platform because PyInstaller does not cross-compile. The macOS
+helper currently needs to be code-signed and notarized before broad public
+distribution.
 
 ## Important information
 

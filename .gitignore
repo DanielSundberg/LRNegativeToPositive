@@ -1,0 +1,5 @@
+/build/
+/dist/
+/LRNegativeToPositive.zip
+__pycache__/
+*.py[cod]
