@@ -15,7 +15,6 @@ Develop point curves. It does not create TIFF/PSD files or modify the original.
 - Can estimate the RGB base by searching the full preview for bright, less
   saturated orange pixels and averaging the strongest candidates when the dialog
   opens. 
--Required a Python installation with Python executable in path
 
 ## Important limitations
 
@@ -27,9 +26,15 @@ edge when available.
 
 ## Download release
 
-### 0.1 - Initial release
+### 0.2 - Initial public release
 
-Download the Windows or macOS package from the project's [Releases page](https://github.com/DanielSundberg/LRNegativeToPositive/releases).
+Download the plugin package from the project's [Releases page](https://github.com/DanielSundberg/LRNegativeToPositive/releases).
+
+LRNegativeToPositive-Windows-x86_64.zip also contains a Python runtime. If you already have Python installed you can download only the smaller plugin files. Not that it requires PIL to be added to yoiur Python installation.
+
+```bash
+python -m pip install Pillow
+```
 
 
 ## Install
@@ -41,25 +46,6 @@ Download the Windows or macOS package from the project's [Releases page](https:/
 5. Optionally create a virtual copy to work on.
 6. Choose **Library > Plug-in Extras > Convert Color Negative to Positive...**
 7. Click Apply to save the conversion to the photo in Lightroom.
-
-The release package includes the helper runtime. End users do not need to install Python or Pillow.
-
-## Building a release package
-
-Build on the target platform with Python 3.12 installed. The script creates a
-platform-specific zip under `dist/`. GitHub Actions also builds Windows x86_64,
-macOS arm64, and macOS x86_64 packages on pushes to `main` and can be started
-manually from the Actions tab:
-
-```bash
-python -m pip install -r requirements-build.txt
-python build_release.py
-```
-
-Supported build hosts are Windows x86_64 and macOS arm64 or x86_64. Build on
-each target platform because PyInstaller does not cross-compile. The macOS
-helper currently needs to be code-signed and notarized before broad public
-distribution.
 
 ## Important information
 
@@ -90,3 +76,20 @@ The plugin only replaces the point curves. To undo, use Lightroom's Undo
 immediately after applying, or reset the Point Curve in Develop. If you have
 made other curve edits afterward, restore your previous curve/preset rather
 than resetting all Develop settings.
+
+
+## Building a release package
+
+Build on the target platform with Python 3.12 installed. The script creates a
+platform-specific zip under `dist/`:
+
+```bash
+python -m pip install -r requirements-build.txt
+python build_release.py
+```
+
+Supported build hosts are Windows x86_64 and macOS arm64 or x86_64. Build on
+each target platform because PyInstaller does not cross-compile. The macOS
+helper currently needs to be code-signed and notarized before broad public
+distribution.
+
